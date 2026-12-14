@@ -15,6 +15,11 @@ maimai DX(INTL) 개인 기록을 채보 패턴별로 분석해, **채보 패턴*
 4. 축 점수 S_k = Σ w·d·(r − r̄) / (Σ w·d + λ), d = 1 + 0.5·(c − 필터 내 최저 상수), λ = 3
 5. 표시값 = 50 + 10·S_k/σ (0~100). 50 = 선택한 레벨 대역에서의 내 평균
 
+## 곡 데이터
+`npm run build:songs`가 [arcade-songs (zetaraku)](https://arcade-songs.zetaraku.dev/maimai/) 데이터에서 INTL 수록 채보만 골라 `public/data/songs.json`을 만든다. 상수가 공개 전인 채보는 `estimated: true`.
+
+데이터 출처: arcade-songs (zetaraku), 노트 수 보조 maimai.lxns.net(예정). maimai는 SEGA의 상표이며 이 프로젝트는 SEGA와 관련이 없다.
+
 ## 개발
 ```bash
 npm install

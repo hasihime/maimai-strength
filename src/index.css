@@ -44,3 +44,7 @@ select { appearance: none; background: var(--card) url("data:image/svg+xml,%3Csv
 .pos { color: #6ee7c8; } .neg { color: #f87171; }
 .foot { color: var(--muted); font-size: 13px; margin-top: 20px; }
 @media (max-width: 900px) { .panels, .contrib-cols { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); row-gap: 16px; } .stat:nth-child(odd) { border-left: 0; } }
+.import { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; margin-bottom: 16px; }
+.import-actions { display: flex; gap: 8px; align-items: center; }
+.btn { background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.btn:hover { border-color: #6ee7c8; }

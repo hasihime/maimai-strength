@@ -1,6 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AxisPanel } from './components/AxisPanel'
+import { ImportBar } from './components/ImportBar'
 import { makeDummy } from './data/dummy'
+import { loadSnapshots, loadSongMaster, type RawSnapshot } from './data/store'
+import tagFile from './data/tags.json'
+import { matchRecords } from './domain/match'
+import type { MasterChart } from './domain/songMaster'
+import type { Chart, ChartTag } from './domain/types'
 import { ABILITY_AXES, PATTERN_AXES, type AbilityAxis, type PatternAxis } from './domain/axes'
 import { axisScores, joinData, levelLabel, rankCounts, scoreCharts, type Scored } from './domain/scoring'
 import type { PlayerSnapshot } from './domain/types'
@@ -18,8 +24,36 @@ const LEVEL_FILTERS: { id: string; label: string; match: (lv: string) => boolean
 const TEAL = '#6ee7c8'
 const VIOLET = '#a78bfa'
 
+interface Dataset {
+  charts: Chart[]
+  tags: Record<string, ChartTag[]>
+  current: PlayerSnapshot
+  previous?: PlayerSnapshot
+  unmatched: number
+}
+
+function toPlayer(raw: RawSnapshot, charts: MasterChart[]) {
+  const { matched, unmatched } = matchRecords(raw.records, charts)
+  return { snap: { ...raw, fetchedAt: raw.fetchedAt.slice(0, 10), records: matched } as PlayerSnapshot, unmatched: unmatched.length }
+}
+
 export default function App() {
-  const data = useMemo(makeDummy, [])
+  const dummy = useMemo(makeDummy, [])
+  const [master, setMaster] = useState<MasterChart[] | null>(null)
+  const [snaps, setSnaps] = useState<RawSnapshot[]>(loadSnapshots)
+  const [compareIdx, setCompareIdx] = useState(1)
+  useEffect(() => {
+    loadSongMaster().then(setMaster)
+  }, [])
+
+  const data: Dataset = useMemo(() => {
+    if (master && snaps.length > 0) {
+      const cur = toPlayer(snaps[0], master)
+      const prev = snaps[compareIdx] ? toPlayer(snaps[compareIdx], master).snap : undefined
+      return { charts: master, tags: tagFile as Record<string, ChartTag[]>, current: cur.snap, previous: prev, unmatched: cur.unmatched }
+    }
+    return { ...dummy, unmatched: 0 }
+  }, [master, snaps, compareIdx, dummy])
   const [levelId, setLevelId] = useState('14all')
   const [compareOn, setCompareOn] = useState(true)
   const [selPattern, setSelPattern] = useState<PatternAxis>('jack')
@@ -38,7 +72,7 @@ export default function App() {
     }
   }
   const cur = useMemo(() => analyze(data.current), [data, levelId])
-  const prev = useMemo(() => analyze(data.previous), [data, levelId])
+  const prev = useMemo(() => (data.previous ? analyze(data.previous) : undefined), [data, levelId])
   const snap = data.current
 
   return (
@@ -58,13 +92,27 @@ export default function App() {
           </label>
           <label>
             <span>비교할 기록</span>
-            <select value={compareOn ? 'prev' : 'none'} onChange={(e) => setCompareOn(e.target.value === 'prev')}>
-              <option value="prev">{data.previous.fetchedAt.replaceAll('-', '.')} 기록</option>
-              <option value="none">비교 안 함</option>
-            </select>
+            {snaps.length > 0 && master ? (
+              <select value={compareIdx} onChange={(e) => setCompareIdx(Number(e.target.value))}>
+                {snaps.slice(1).map((x, i) => <option key={x.fetchedAt} value={i + 1}>{x.fetchedAt.slice(0, 10).replaceAll('-', '.')} 기록</option>)}
+                <option value={-1}>비교 안 함</option>
+              </select>
+            ) : (
+              <select value={compareOn ? 'prev' : 'none'} onChange={(e) => setCompareOn(e.target.value === 'prev')}>
+                <option value="prev">{data.previous?.fetchedAt.replaceAll('-', '.')} 기록</option>
+                <option value="none">비교 안 함</option>
+              </select>
+            )}
           </label>
         </div>
       </div>
+
+      <ImportBar
+        hasMaster={!!master}
+        snapshotCount={snaps.length}
+        unmatched={data.unmatched}
+        onImported={setSnaps}
+      />
 
       <section className="stats">
         <Stat label="분석한 채보" value={cur.analyzed} total={cur.inLevel.length} accent />
@@ -75,8 +123,8 @@ export default function App() {
       </section>
 
       <div className="panels">
-        <AxisPanel title="채보 패턴" color={TEAL} axes={PATTERN_AXES} scores={cur.pattern} compare={compareOn ? prev.pattern : undefined} scored={cur.inLevel} selected={selPattern} onSelect={(a) => setSelPattern(a as PatternAxis)} />
-        <AxisPanel title="요구 능력" color={VIOLET} axes={ABILITY_AXES} scores={cur.ability} compare={compareOn ? prev.ability : undefined} scored={cur.inLevel} selected={selAbility} onSelect={(a) => setSelAbility(a as AbilityAxis)} />
+        <AxisPanel title="채보 패턴" color={TEAL} axes={PATTERN_AXES} scores={cur.pattern} compare={compareOn ? prev?.pattern : undefined} scored={cur.inLevel} selected={selPattern} onSelect={(a) => setSelPattern(a as PatternAxis)} />
+        <AxisPanel title="요구 능력" color={VIOLET} axes={ABILITY_AXES} scores={cur.ability} compare={compareOn ? prev?.ability : undefined} scored={cur.inLevel} selected={selAbility} onSelect={(a) => setSelAbility(a as AbilityAxis)} />
       </div>
       <p className="foot">50 = 같은 상수 대비 내 평균. 축 이름을 누르면 그 축에 기여한 채보를 볼 수 있어요. 점선은 비교할 기록입니다.</p>
     </main>

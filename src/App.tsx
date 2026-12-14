@@ -3,7 +3,8 @@ import { AxisPanel } from './components/AxisPanel'
 import { ImportBar } from './components/ImportBar'
 import { TagEditor } from './components/TagEditor'
 import { makeDummy } from './data/dummy'
-import { downloadJson, loadDraftTags, loadSnapshots, loadSongMaster, loadTagEdits, saveDraftTags, saveTagEdits, type RawSnapshot } from './data/store'
+import { detectAll, type ChartMetricsFile } from './analysis/detect'
+import { downloadJson, loadChartMetrics, saveChartMetrics, loadDraftTags, loadSnapshots, loadSongMaster, loadTagEdits, saveDraftTags, saveTagEdits, type RawSnapshot } from './data/store'
 import { importExternalTags, type ExternalTagFile } from './domain/externalTags'
 import tagFile from './data/tags.json'
 import { matchRecords } from './domain/match'
@@ -48,6 +49,18 @@ export default function App() {
   const [draftTags, setDraftTags] = useState(loadDraftTags)
   const [draftMsg, setDraftMsg] = useState('')
   const [view, setView] = useState<'analysis' | 'tags'>('analysis')
+  const [metricsFile, setMetricsFile] = useState<ChartMetricsFile | null>(loadChartMetrics)
+  const acceptMetrics = (f: ChartMetricsFile) => {
+    setMetricsFile(f)
+    saveChartMetrics(f)
+  }
+  // public/data/chart-metrics.json 이 있으면 자동으로 불러온다 (collector 북마클릿 결과)
+  useEffect(() => {
+    fetch(`${import.meta.env.BASE_URL}data/chart-metrics.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((f: ChartMetricsFile | null) => f?.charts && acceptMetrics(f))
+      .catch(() => {})
+  }, [])
   useEffect(() => {
     loadSongMaster().then(setMaster)
   }, [])
@@ -80,6 +93,10 @@ export default function App() {
     }
     return { ...dummy, tags: withEdits(dummy.tags), unmatched: 0 }
   }, [master, snaps, compareIdx, dummy, tagEdits, draftTags])
+  const detected = useMemo(
+    () => (metricsFile && master ? detectAll(metricsFile, master, (id) => (data.tags[id] ?? []).map((t) => t.tag)) : null),
+    [metricsFile, master, data.tags],
+  )
   const [levelId, setLevelId] = useState('14all')
   const [compareOn, setCompareOn] = useState(true)
   const [selPattern, setSelPattern] = useState<PatternAxis>('jack')
@@ -164,6 +181,17 @@ export default function App() {
           }}
           onExport={() => downloadJson('tags.json', data.tags)}
           draftMsg={draftMsg}
+          detections={detected?.detections}
+          metricsMsg={metricsFile ? `채보 지표 ${metricsFile.charts.length}개 (${metricsFile.collectedAt.slice(0, 10)}) · 곡 매칭 ${detected?.matched ?? 0}` : undefined}
+          onImportMetrics={(text) => {
+            try {
+              const f = JSON.parse(text) as ChartMetricsFile
+              if (!Array.isArray(f.charts)) throw new Error('chart-metrics.json 형식이 아니에요')
+              acceptMetrics(f)
+            } catch (e) {
+              setDraftMsg(`지표 불러오기 실패: ${(e as Error).message}`)
+            }
+          }}
           onImportDraft={
             master
               ? (text) => {

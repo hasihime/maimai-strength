@@ -23,6 +23,7 @@ export interface PatternMetrics {
   offGridRatio: number // 16분 격자에서 벗어난 노트 비율 (셋잇단·엇박)
   busyTapRatio: number // 홀드·슬라이드를 처리하는 중에 치는 탭 비율 (混フレ: 양손 따로 놀기)
   eachRatio: number // 동시치기 묶음 비율
+  eachFastShare: number // 동시치기 중 앞뒤 0.2초 안에 다른 노트가 붙은 비율 (빠른 イーチ)
   slideRatio: number // 슬라이드 / 전체
   slideOverlap: number // 동시에 진행 중인 슬라이드가 2개 이상인 시간 비율
   slideChain: number // 이전 슬라이드가 끝나자마자 시작하는 슬라이드 비율
@@ -230,6 +231,16 @@ export function analyze(chart: ParsedChart): PatternMetrics {
   const tapNotes = all.filter((n) => n.kind === 'tap')
   const busyTaps = tapNotes.filter((n) => busySpans.some(([a, b]) => n.t > a + 0.02 && n.t < b - 0.02)).length
 
+  // 빠른 동시치기: 앞뒤 0.2초 안에 다른 입력이 있는 동시치기 묶음
+  let eachFast = 0
+  let eachAll = 0
+  for (let i = 0; i < groups.length; i++) {
+    if (groups[i].length < 2) continue
+    eachAll++
+    const t0 = groups[i][0].t
+    if ((i > 0 && t0 - groups[i - 1][0].t <= 0.2) || (i + 1 < groups.length && groups[i + 1][0].t - t0 <= 0.2)) eachFast++
+  }
+
   const eachGroups = groupsByTime(all.filter((n) => n.kind !== 'slide')).filter((g) => g.length >= 2).length
   const nonSlideGroups = Math.max(1, groupsByTime(all.filter((n) => n.kind !== 'slide')).length)
 
@@ -254,6 +265,7 @@ export function analyze(chart: ParsedChart): PatternMetrics {
     }).length / Math.max(1, all.length),
     busyTapRatio: tapNotes.length ? busyTaps / tapNotes.length : 0,
     eachRatio: eachGroups / nonSlideGroups,
+    eachFastShare: eachAll ? eachFast / eachAll : 0,
     slideRatio: slides.length / Math.max(1, all.length),
     slideOverlap: slideTime > 0 ? overlapTime / slideTime : 0,
     slideChain: slides.length ? chained / slides.length : 0,

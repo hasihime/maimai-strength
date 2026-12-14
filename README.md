@@ -31,3 +31,12 @@ npm test
 1. 북마클릿으로 maimai DX NET 기록 가져오기, INTL 상수 곡 마스터
 2. 태그 편집기 + Lv.14 대역 태깅
 3. 기여 채보·연습곡 추천 고도화, 스냅샷 비교
+
+## 채보 분석으로 태그 확인 (개인용)
+
+1. `npm run build:collector` → `public/collector.txt`를 북마클릿으로 등록
+2. mai-notes.com 아무 페이지에서 실행 → 레벨 입력(예: 13) → 플레이어 페이지를 하나씩 열어 지표만 수집 (Lv.13 이상 약 1,270채보, 1시간 남짓)
+3. 끝나면 `chart-metrics.json`이 내려받아짐 → `public/data/`에 두거나 태그 편집기의 "채보 지표 불러오기"
+4. 태그 편집기에서 ✓(확인됨) / ?(패턴 약함) / +태그(태그 없음) 표시, 필터 "채보 분석과 다른 채보"
+
+채보 원문은 저장하지 않는다. 판정 규칙과 검증 결과는 `src/analysis/detect.ts`, `docs/tag-validation.md`.

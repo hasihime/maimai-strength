@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 dist-bookmarklet
 public/data/mainotes-tags.json
+dist-collector
+public/data/chart-metrics.json

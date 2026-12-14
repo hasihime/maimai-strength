@@ -1,3 +1,4 @@
+import type { ChartMetricsFile } from '../analysis/detect'
 import type { RawRecord } from '../domain/match'
 import type { MasterChart } from '../domain/songMaster'
 
@@ -83,4 +84,21 @@ export function loadDraftTags(): Record<string, ChartTag[]> {
 }
 export function saveDraftTags(d: Record<string, ChartTag[]>) {
   localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+}
+
+// 채보 지표 (mai-notes 수집기 결과). 원문 없이 숫자만이라 브라우저에 둬도 가볍다.
+const METRICS_KEY = 'maimai-strength:chartMetrics'
+export function loadChartMetrics(): ChartMetricsFile | null {
+  try {
+    return JSON.parse(localStorage.getItem(METRICS_KEY) ?? 'null')
+  } catch {
+    return null
+  }
+}
+export function saveChartMetrics(f: ChartMetricsFile) {
+  try {
+    localStorage.setItem(METRICS_KEY, JSON.stringify(f))
+  } catch {
+    // 용량 초과 시 저장만 건너뛴다 (public/data 자동 로드로 대신)
+  }
 }

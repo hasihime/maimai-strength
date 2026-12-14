@@ -6,9 +6,13 @@ export interface RawRecord extends Omit<PlayRecord, 'songId'> {
   level: string
 }
 
+/**
+ * 곡명 정규화. 전각/반각, 공백, 보이지 않는 문자(LRM 등)를 정리한다.
+ * 곡명이 비어 보이는 곡(제목이 공백·LRM뿐인 곡)은 '__blank__' 로 모은다.
+ */
 const norm = (s: string) => {
-  const n = s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
-  return n === '' ? s : n // 공백뿐인 곡명은 원문으로 비교
+  const n = s.normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase()
+  return n === '' ? '__blank__' : n
 }
 
 type LeveledChart = Chart & { level?: string }

@@ -17,6 +17,11 @@ describe('matchRecords', () => {
     const { matched } = matchRecords([r('ABC', '11', { type: 'DX', diff: 'EXPERT' })], charts)
     expect(matched[0].songId).toBe('ＡＢＣ')
   })
+  it('matches blank-looking titles (spaces, LRM)', () => {
+    const blank = [{ songId: 'blank', title: '\u200e', type: 'DX' as const, diff: 'MASTER' as const, constant: 12.7, level: '12+' }]
+    const { matched } = matchRecords([r('', '12+', { type: 'DX' })], blank)
+    expect(matched[0]?.songId).toBe('blank')
+  })
   it('reports unmatched records', () => {
     const { unmatched } = matchRecords([r('Nope', '14')], charts)
     expect(unmatched).toHaveLength(1)

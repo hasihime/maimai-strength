@@ -1,0 +1,93 @@
+import { useMemo, useState } from 'react'
+import { AxisPanel } from './components/AxisPanel'
+import { makeDummy } from './data/dummy'
+import { ABILITY_AXES, PATTERN_AXES, type AbilityAxis, type PatternAxis } from './domain/axes'
+import { axisScores, joinData, levelLabel, rankCounts, scoreCharts, type Scored } from './domain/scoring'
+import type { PlayerSnapshot } from './domain/types'
+
+const LEVEL_FILTERS: { id: string; label: string; match: (lv: string) => boolean }[] = [
+  { id: 'all', label: '전체 레벨', match: () => true },
+  { id: '13all', label: 'Lv.13 전체', match: (l) => l === '13' || l === '13+' },
+  { id: '13', label: 'Lv.13', match: (l) => l === '13' },
+  { id: '13+', label: 'Lv.13+', match: (l) => l === '13+' },
+  { id: '14all', label: 'Lv.14 전체', match: (l) => l === '14' || l === '14+' },
+  { id: '14', label: 'Lv.14', match: (l) => l === '14' },
+  { id: '14+', label: 'Lv.14+', match: (l) => l === '14+' },
+]
+
+const TEAL = '#6ee7c8'
+const VIOLET = '#a78bfa'
+
+export default function App() {
+  const data = useMemo(makeDummy, [])
+  const [levelId, setLevelId] = useState('14all')
+  const [compareOn, setCompareOn] = useState(true)
+  const [selPattern, setSelPattern] = useState<PatternAxis>('jack')
+  const [selAbility, setSelAbility] = useState<AbilityAxis>('rhythm')
+  const filter = LEVEL_FILTERS.find((f) => f.id === levelId)!
+
+  const analyze = (snap: PlayerSnapshot) => {
+    const all = scoreCharts(joinData(data.charts, snap.records, data.tags))
+    const inLevel: Scored[] = all.filter((s) => filter.match(levelLabel(s.chart.constant)))
+    return {
+      inLevel,
+      pattern: axisScores(inLevel, PATTERN_AXES),
+      ability: axisScores(inLevel, ABILITY_AXES),
+      ranks: rankCounts(inLevel.map((s) => s.record)),
+      analyzed: inLevel.filter((s) => s.tags.length > 0).length,
+    }
+  }
+  const cur = useMemo(() => analyze(data.current), [data, levelId])
+  const prev = useMemo(() => analyze(data.previous), [data, levelId])
+  const snap = data.current
+
+  return (
+    <main className="page">
+      <div className="crumb">MAIMAI DX / CiRCLE PLUS / INTL</div>
+      <div className="title-row">
+        <div>
+          <h1>{snap.player}의 채보 강점</h1>
+          <p className="sub">레이팅 <b>{snap.rating.toLocaleString()}</b> · {snap.source === 'dummy' ? '더미 데이터' : snap.source} {snap.fetchedAt.replaceAll('-', '.')} 기준</p>
+        </div>
+        <div className="controls">
+          <label>
+            <span>레벨</span>
+            <select value={levelId} onChange={(e) => setLevelId(e.target.value)}>
+              {LEVEL_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>비교할 기록</span>
+            <select value={compareOn ? 'prev' : 'none'} onChange={(e) => setCompareOn(e.target.value === 'prev')}>
+              <option value="prev">{data.previous.fetchedAt.replaceAll('-', '.')} 기록</option>
+              <option value="none">비교 안 함</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <section className="stats">
+        <Stat label="분석한 채보" value={cur.analyzed} total={cur.inLevel.length} accent />
+        <Stat label="S 이상" value={cur.ranks.S} />
+        <Stat label="SS 이상" value={cur.ranks.SS} />
+        <Stat label="SSS 이상" value={cur.ranks.SSS} />
+        <Stat label="SSS+" value={cur.ranks['SSS+']} />
+      </section>
+
+      <div className="panels">
+        <AxisPanel title="채보 패턴" color={TEAL} axes={PATTERN_AXES} scores={cur.pattern} compare={compareOn ? prev.pattern : undefined} scored={cur.inLevel} selected={selPattern} onSelect={(a) => setSelPattern(a as PatternAxis)} />
+        <AxisPanel title="요구 능력" color={VIOLET} axes={ABILITY_AXES} scores={cur.ability} compare={compareOn ? prev.ability : undefined} scored={cur.inLevel} selected={selAbility} onSelect={(a) => setSelAbility(a as AbilityAxis)} />
+      </div>
+      <p className="foot">50 = 같은 상수 대비 내 평균. 축 이름을 누르면 그 축에 기여한 채보를 볼 수 있어요. 점선은 비교할 기록입니다.</p>
+    </main>
+  )
+}
+
+function Stat({ label, value, total, accent }: { label: string; value: number; total?: number; accent?: boolean }) {
+  return (
+    <div className="stat">
+      <div className="stat-label">{label}</div>
+      <div className={`stat-value${accent ? ' accent' : ''}`}>{value}{total !== undefined && <small> / {total}</small>}</div>
+    </div>
+  )
+}

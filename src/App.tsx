@@ -51,6 +51,21 @@ export default function App() {
   useEffect(() => {
     loadSongMaster().then(setMaster)
   }, [])
+  // public/data/mainotes-tags.json 이 있으면 태그 초안으로 자동 적용 (npm run fetch:mainotes)
+  useEffect(() => {
+    if (!master) return
+    fetch(`${import.meta.env.BASE_URL}data/mainotes-tags.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((file: ExternalTagFile | null) => {
+        if (!file) return
+        const res = importExternalTags(file, master)
+        setDraftTags(res.draft)
+        saveDraftTags(res.draft)
+        const unk = res.unknownTags.slice(0, 8).map(([n, c]) => `${n}(${c})`).join(', ')
+        setDraftMsg(`mai-notes 초안 ${Object.keys(res.draft).length}채보 적용 · 곡 매칭 실패 ${res.unmatched}${unk ? ` · 매핑 없는 태그: ${unk}` : ''}`)
+      })
+      .catch(() => {})
+  }, [master])
 
   const data: Dataset = useMemo(() => {
     const withEdits = (base: Record<string, ChartTag[]>) => {

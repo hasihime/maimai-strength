@@ -80,7 +80,7 @@ export function TagEditor({ scored, tags, onChange, onExport, onImportDraft, dra
                 <span className="t">{s.chart.title} <em>{s.chart.type} {s.chart.diff}</em></span>
                 <span className="n">{s.record.achievement.toFixed(4)}%</span>
                 <span className="chips">
-                  {cur.map((t) => <span key={t.tag} className={`tag s${t.strength}`}>{TAG_BY_ID[t.tag]?.ko}{'·'.repeat(t.strength)}</span>)}
+                  {cur.map((t) => <span key={t.tag} className={`tag s${t.strength}`}>{TAG_BY_ID[t.tag]?.ko ?? t.tag}{'·'.repeat(t.strength)}</span>)}
                 </span>
               </button>
               {isOpen && (

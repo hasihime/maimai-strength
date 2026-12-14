@@ -3,7 +3,8 @@ import { AxisPanel } from './components/AxisPanel'
 import { ImportBar } from './components/ImportBar'
 import { TagEditor } from './components/TagEditor'
 import { makeDummy } from './data/dummy'
-import { downloadJson, loadSnapshots, loadSongMaster, loadTagEdits, saveTagEdits, type RawSnapshot } from './data/store'
+import { downloadJson, loadDraftTags, loadSnapshots, loadSongMaster, loadTagEdits, saveDraftTags, saveTagEdits, type RawSnapshot } from './data/store'
+import { importExternalTags, type ExternalTagFile } from './domain/externalTags'
 import tagFile from './data/tags.json'
 import { matchRecords } from './domain/match'
 import type { MasterChart } from './domain/songMaster'
@@ -44,6 +45,8 @@ export default function App() {
   const [snaps, setSnaps] = useState<RawSnapshot[]>(loadSnapshots)
   const [compareIdx, setCompareIdx] = useState(1)
   const [tagEdits, setTagEdits] = useState(loadTagEdits)
+  const [draftTags, setDraftTags] = useState(loadDraftTags)
+  const [draftMsg, setDraftMsg] = useState('')
   const [view, setView] = useState<'analysis' | 'tags'>('analysis')
   useEffect(() => {
     loadSongMaster().then(setMaster)
@@ -51,7 +54,7 @@ export default function App() {
 
   const data: Dataset = useMemo(() => {
     const withEdits = (base: Record<string, ChartTag[]>) => {
-      const merged = { ...base, ...tagEdits }
+      const merged = { ...base, ...draftTags, ...tagEdits }
       for (const k of Object.keys(merged)) if (merged[k].length === 0) delete merged[k]
       return merged
     }
@@ -61,7 +64,7 @@ export default function App() {
       return { charts: master, tags: withEdits(tagFile as Record<string, ChartTag[]>), current: cur.snap, previous: prev, unmatched: cur.unmatched }
     }
     return { ...dummy, tags: withEdits(dummy.tags), unmatched: 0 }
-  }, [master, snaps, compareIdx, dummy, tagEdits])
+  }, [master, snaps, compareIdx, dummy, tagEdits, draftTags])
   const [levelId, setLevelId] = useState('14all')
   const [compareOn, setCompareOn] = useState(true)
   const [selPattern, setSelPattern] = useState<PatternAxis>('jack')
@@ -145,6 +148,22 @@ export default function App() {
             saveTagEdits(next)
           }}
           onExport={() => downloadJson('tags.json', data.tags)}
+          draftMsg={draftMsg}
+          onImportDraft={
+            master
+              ? (text) => {
+                  try {
+                    const res = importExternalTags(JSON.parse(text) as ExternalTagFile, master)
+                    setDraftTags(res.draft)
+                    saveDraftTags(res.draft)
+                    const unk = res.unknownTags.slice(0, 8).map(([n, c]) => `${n}(${c})`).join(', ')
+                    setDraftMsg(`초안 ${Object.keys(res.draft).length}채보 · 매칭 ${res.matched} · 실패 ${res.unmatched}${unk ? ` · 매핑 없는 태그: ${unk}` : ''}`)
+                  } catch (e) {
+                    setDraftMsg(`초안 가져오기 실패: ${(e as Error).message}`)
+                  }
+                }
+              : undefined
+          }
         />
       ) : (
       <div className="panels">

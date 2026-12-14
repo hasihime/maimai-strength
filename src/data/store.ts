@@ -72,3 +72,15 @@ export function downloadJson(name: string, data: unknown) {
   a.download = name
   a.click()
 }
+
+const DRAFT_KEY = 'maimai-strength:draftTags'
+export function loadDraftTags(): Record<string, ChartTag[]> {
+  try {
+    return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+export function saveDraftTags(d: Record<string, ChartTag[]>) {
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+}

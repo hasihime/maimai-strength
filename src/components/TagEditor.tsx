@@ -8,11 +8,13 @@ interface Props {
   tags: Record<string, ChartTag[]>
   onChange: (id: string, tags: ChartTag[]) => void
   onExport: () => void
+  onImportDraft?: (text: string) => void
+  draftMsg?: string
 }
 
 type Filter = 'all' | 'untagged' | 'tagged'
 
-export function TagEditor({ scored, tags, onChange, onExport }: Props) {
+export function TagEditor({ scored, tags, onChange, onExport, onImportDraft, draftMsg }: Props) {
   const [filter, setFilter] = useState<Filter>('untagged')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
@@ -55,9 +57,16 @@ export function TagEditor({ scored, tags, onChange, onExport }: Props) {
             <option value="tagged">태그 있는 채보</option>
             <option value="all">전체</option>
           </select>
+          {onImportDraft && (
+            <label className="btn">
+              외부 태그 초안 가져오기
+              <input type="file" accept="application/json" hidden onChange={async (e) => e.target.files?.[0] && onImportDraft(await e.target.files[0].text())} />
+            </label>
+          )}
           <button className="btn" onClick={onExport}>tags.json 내보내기</button>
         </span>
       </header>
+      {draftMsg && <p className="small">{draftMsg}</p>}
       <p className="muted small">태그를 누를 때마다 강도가 1 → 2 → 3 → 제거 순으로 바뀌어요. 편집 내용은 이 브라우저에 저장되고, 내보낸 파일을 리포의 src/data/tags.json에 넣으면 고정돼요.</p>
       <ul className="editor-list">
         {rows.map((s) => {

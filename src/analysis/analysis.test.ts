@@ -66,3 +66,23 @@ describe('analyze', () => {
     expect(m.slideOverlap).toBeCloseTo(1)
   })
 })
+
+describe('analyze extras', () => {
+  it('counts double taps as micro jacks', () => {
+    const m = analyze(parseSimai(wrap('{16}1,1,3,3,5,7,7,2,{4},')))
+    expect(m.microJack.coverage).toBeGreaterThan(0)
+    expect(m.jack.coverage).toBe(0)
+  })
+  it('measures off-grid notes (triplets)', () => {
+    expect(analyze(parseSimai(wrap('{12}1,2,3,4,5,6,{4},'))).offGridRatio).toBeGreaterThan(0.5)
+    expect(analyze(parseSimai(wrap('{16}1,2,3,4,{4},'))).offGridRatio).toBe(0)
+  })
+  it('measures taps played while the other hand holds', () => {
+    const m = analyze(parseSimai('(120){4}1h[1:1],{8}5,6,7,8,{4},,,3,E'))
+    expect(m.busyTapRatio).toBeCloseTo(0.8) // 홀드 중 4개, 홀드 끝난 뒤 1개
+  })
+  it('accepts fractional divisions like {0.5}', () => {
+    const c = parseSimai('(120){0.5}1,2,E')
+    expect(c.notes[1].t).toBeCloseTo(4)
+  })
+})

@@ -9,6 +9,7 @@ export type NoteKind = 'tap' | 'hold' | 'slide' | 'touch' | 'touchHold'
 
 export interface Note {
   t: number // 초
+  beat: number // 곡 시작부터의 박 위치 (BPM 변화 반영)
   kind: NoteKind
   /** 버튼 1~8. 터치는 영역 문자열(예: 'B3', 'C') */
   pos: number | string
@@ -58,7 +59,7 @@ function parseDuration(spec: string, bpm: number): { wait: number; dur: number }
 }
 
 /** 노트 하나(동시치기로 나뉜 조각) → Note[] */
-function parseToken(tok: string, t: number, bpm: number, out: Note[]) {
+function parseToken(tok: string, t: number, bpm: number, out: Omit<Note, 'beat'>[]) {
   tok = tok.trim()
   if (!tok) return
   // 연속 숫자 "27" = 2와 7 동시 탭
@@ -136,15 +137,19 @@ export function parseSimai(src: string): ParsedChart {
   let div = 4
   let absStep: number | null = null
   let t = 0
+  let beat = 0
   let buf = ''
   const step = () => (absStep !== null ? absStep : 240 / bpm / div)
+  const stepBeat = () => (absStep !== null ? (absStep * bpm) / 60 : 4 / div)
 
   const flush = () => {
     if (!buf) return
     // 유사 동시치기(`)는 아주 짧은 간격으로 나눈다
     const pseudo = buf.split('`')
     pseudo.forEach((p, i) => {
+      const before = notes.length
       for (const piece of p.split('/')) parseToken(piece, t + i * 0.01, bpm, notes)
+      for (let k = before; k < notes.length; k++) notes[k].beat = beat
     })
     buf = ''
   }
@@ -161,7 +166,7 @@ export function parseSimai(src: string): ParsedChart {
       const inner = text.slice(i + 1, j)
       if (inner.startsWith('#')) absStep = parseFloat(inner.slice(1))
       else {
-        div = parseInt(inner, 10)
+        div = parseFloat(inner) // {0.5} 같은 소수 분할도 있다
         absStep = null
         divisions.add(div)
       }
@@ -173,6 +178,7 @@ export function parseSimai(src: string): ParsedChart {
     } else if (c === ',') {
       flush()
       t += step()
+      beat += stepBeat()
     } else if (c === 'E' && (buf === '' || buf.endsWith('/')) && /^\s*$/.test(text.slice(i + 1))) {
       break
     } else buf += c

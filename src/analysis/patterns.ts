@@ -18,6 +18,10 @@ export interface PatternMetrics {
   sweep: Run // 같은 방향 인접 이동 4~7개
   zigzag: Run // 인접 이동이 방향을 바꾸며 이어짐
   stream: Run // 위에 해당하지 않는 빠른 연속 단타
+  microJack: Run // 빠른 구간 안의 2연타(같은 버튼 두 번)
+  fastTrill: Run // 간격 0.1초 이하 트릴
+  offGridRatio: number // 16분 격자에서 벗어난 노트 비율 (셋잇단·엇박)
+  busyTapRatio: number // 홀드·슬라이드를 처리하는 중에 치는 탭 비율 (混フレ: 양손 따로 놀기)
   eachRatio: number // 동시치기 묶음 비율
   slideRatio: number // 슬라이드 / 전체
   slideOverlap: number // 동시에 진행 중인 슬라이드가 2개 이상인 시간 비율
@@ -94,6 +98,8 @@ export function analyze(chart: ParsedChart): PatternMetrics {
     sweep: { covered: 0, longest: 0 },
     zigzag: { covered: 0, longest: 0 },
     stream: { covered: 0, longest: 0 },
+    microJack: { covered: 0, longest: 0 },
+    fastTrill: { covered: 0, longest: 0 },
   }
 
   for (const run of fastSingleRuns(hits)) {
@@ -108,7 +114,7 @@ export function analyze(chart: ParsedChart): PatternMetrics {
       if (j - i >= 3) {
         mark(j - i, 3, acc.jack)
         take(i, j)
-      }
+      } else if (j - i === 2) mark(2, 2, acc.microJack)
       i = j
     }
     // 트릴: A B A B …
@@ -119,6 +125,8 @@ export function analyze(chart: ParsedChart): PatternMetrics {
       while (j < run.length && run[j].pos === ((j - i) % 2 === 0 ? a : b) && a !== b) j++
       if (j - i >= 5) {
         mark(j - i, 5, acc.trill)
+        const avg = (run[j - 1].t - run[i].t) / (j - i - 1)
+        if (avg <= 0.1) mark(j - i, 5, acc.fastTrill)
         take(i, j)
         i = j
       } else i++
@@ -214,6 +222,14 @@ export function analyze(chart: ParsedChart): PatternMetrics {
     if (sortedEnds.some((e) => Math.abs(e - s.t) < 0.06)) chained++
   }
 
+  // 다른 손이 홀드·슬라이드 중일 때 들어오는 탭
+  const busySpans = [
+    ...all.filter((n) => n.kind === 'hold').map((n) => [n.t, n.t + (n.dur ?? 0)] as const),
+    ...intervals,
+  ].filter(([a, b]) => b - a > 0.15)
+  const tapNotes = all.filter((n) => n.kind === 'tap')
+  const busyTaps = tapNotes.filter((n) => busySpans.some(([a, b]) => n.t > a + 0.02 && n.t < b - 0.02)).length
+
   const eachGroups = groupsByTime(all.filter((n) => n.kind !== 'slide')).filter((g) => g.length >= 2).length
   const nonSlideGroups = Math.max(1, groupsByTime(all.filter((n) => n.kind !== 'slide')).length)
 
@@ -230,6 +246,13 @@ export function analyze(chart: ParsedChart): PatternMetrics {
     sweep: toRun(acc.sweep),
     zigzag: toRun(acc.zigzag),
     stream: toRun(acc.stream),
+    microJack: toRun(acc.microJack),
+    fastTrill: toRun(acc.fastTrill),
+    offGridRatio: all.filter((n) => {
+      const x = (n.beat * 4) % 1
+      return Math.min(x, 1 - x) > 0.02
+    }).length / Math.max(1, all.length),
+    busyTapRatio: tapNotes.length ? busyTaps / tapNotes.length : 0,
     eachRatio: eachGroups / nonSlideGroups,
     slideRatio: slides.length / Math.max(1, all.length),
     slideOverlap: slideTime > 0 ? overlapTime / slideTime : 0,

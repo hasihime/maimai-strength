@@ -31,7 +31,7 @@ function overlay() {
       records.push(...parseRecordPage(await getDoc(`record/musicGenre/search/?genre=99&diff=${i}`), DIFFS[i]))
       await sleep(800)
     }
-    const snapshot = { ...p, fetchedAt: new Date().toISOString(), source: 'maimaidx-eng bookmarklet v1', records }
+    const snapshot = { ...p, fetchedAt: new Date().toISOString(), source: 'maimaidx-eng bookmarklet v2', records }
     const json = JSON.stringify(snapshot)
     const blob = new Blob([json], { type: 'application/json' })
     const a = document.createElement('a')

@@ -23,7 +23,8 @@ export interface PlayRecord extends ChartKey {
   achievement: number // 0 ~ 101.0000
   dxScore?: number
   fc?: 'fc' | 'fcp' | 'ap' | 'app'
-  fs?: 'fs' | 'fsp' | 'fsd' | 'fsdp' | 'sync'
+  fs?: 'fs' | 'fsp' | 'fsd' | 'fsdp' | 'fdx' | 'fdxp'
+  sync?: 'sync'
 }
 
 /** 채보에 붙인 상세 태그와 강도(1~3) */

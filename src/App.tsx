@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AxisPanel } from './components/AxisPanel'
 import { ImportBar } from './components/ImportBar'
+import { TagEditor } from './components/TagEditor'
 import { makeDummy } from './data/dummy'
-import { loadSnapshots, loadSongMaster, type RawSnapshot } from './data/store'
+import { downloadJson, loadSnapshots, loadSongMaster, loadTagEdits, saveTagEdits, type RawSnapshot } from './data/store'
 import tagFile from './data/tags.json'
 import { matchRecords } from './domain/match'
 import type { MasterChart } from './domain/songMaster'
@@ -42,18 +43,25 @@ export default function App() {
   const [master, setMaster] = useState<MasterChart[] | null>(null)
   const [snaps, setSnaps] = useState<RawSnapshot[]>(loadSnapshots)
   const [compareIdx, setCompareIdx] = useState(1)
+  const [tagEdits, setTagEdits] = useState(loadTagEdits)
+  const [view, setView] = useState<'analysis' | 'tags'>('analysis')
   useEffect(() => {
     loadSongMaster().then(setMaster)
   }, [])
 
   const data: Dataset = useMemo(() => {
+    const withEdits = (base: Record<string, ChartTag[]>) => {
+      const merged = { ...base, ...tagEdits }
+      for (const k of Object.keys(merged)) if (merged[k].length === 0) delete merged[k]
+      return merged
+    }
     if (master && snaps.length > 0) {
       const cur = toPlayer(snaps[0], master)
       const prev = snaps[compareIdx] ? toPlayer(snaps[compareIdx], master).snap : undefined
-      return { charts: master, tags: tagFile as Record<string, ChartTag[]>, current: cur.snap, previous: prev, unmatched: cur.unmatched }
+      return { charts: master, tags: withEdits(tagFile as Record<string, ChartTag[]>), current: cur.snap, previous: prev, unmatched: cur.unmatched }
     }
-    return { ...dummy, unmatched: 0 }
-  }, [master, snaps, compareIdx, dummy])
+    return { ...dummy, tags: withEdits(dummy.tags), unmatched: 0 }
+  }, [master, snaps, compareIdx, dummy, tagEdits])
   const [levelId, setLevelId] = useState('14all')
   const [compareOn, setCompareOn] = useState(true)
   const [selPattern, setSelPattern] = useState<PatternAxis>('jack')
@@ -80,8 +88,8 @@ export default function App() {
       <div className="crumb">MAIMAI DX / CiRCLE PLUS / INTL</div>
       <div className="title-row">
         <div>
-          <h1>{snap.player}의 채보 강점</h1>
-          <p className="sub">레이팅 <b>{snap.rating.toLocaleString()}</b> · {snap.source === 'dummy' ? '더미 데이터' : snap.source} {snap.fetchedAt.replaceAll('-', '.')} 기준</p>
+          <h1>{snap.player.normalize('NFKC')}의 채보 강점</h1>
+          <p className="sub">레이팅 <b>{snap.rating.toLocaleString()}</b> · {snap.source === 'dummy' ? '더미 데이터' : 'maimai DX NET'} {snap.fetchedAt.replaceAll('-', '.')} 기준</p>
         </div>
         <div className="controls">
           <label>
@@ -122,10 +130,28 @@ export default function App() {
         <Stat label="SSS+" value={cur.ranks['SSS+']} />
       </section>
 
+      <nav className="tabs">
+        <button className={view === 'analysis' ? 'on' : ''} onClick={() => setView('analysis')}>강점 분석</button>
+        <button className={view === 'tags' ? 'on' : ''} onClick={() => setView('tags')}>태그 편집</button>
+      </nav>
+
+      {view === 'tags' ? (
+        <TagEditor
+          scored={cur.inLevel}
+          tags={data.tags}
+          onChange={(id, t) => {
+            const next = { ...tagEdits, [id]: t }
+            setTagEdits(next)
+            saveTagEdits(next)
+          }}
+          onExport={() => downloadJson('tags.json', data.tags)}
+        />
+      ) : (
       <div className="panels">
         <AxisPanel title="채보 패턴" color={TEAL} axes={PATTERN_AXES} scores={cur.pattern} compare={compareOn ? prev?.pattern : undefined} scored={cur.inLevel} selected={selPattern} onSelect={(a) => setSelPattern(a as PatternAxis)} />
         <AxisPanel title="요구 능력" color={VIOLET} axes={ABILITY_AXES} scores={cur.ability} compare={compareOn ? prev?.ability : undefined} scored={cur.inLevel} selected={selAbility} onSelect={(a) => setSelAbility(a as AbilityAxis)} />
       </div>
+      )}
       <p className="foot">50 = 같은 상수 대비 내 평균. 축 이름을 누르면 그 축에 기여한 채보를 볼 수 있어요. 점선은 비교할 기록입니다.</p>
     </main>
   )

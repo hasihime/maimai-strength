@@ -30,6 +30,13 @@ export function saveSnapshot(s: RawSnapshot): RawSnapshot[] {
 export function parseSnapshot(text: string): RawSnapshot {
   const s = JSON.parse(text)
   if (!Array.isArray(s?.records)) throw new Error('records 배열이 없는 JSON이에요')
+  // 북마클릿 v1은 SYNC 아이콘을 fs 칸에 넣었다
+  for (const r of s.records) {
+    if (r.fs === 'sync') {
+      r.sync = 'sync'
+      delete r.fs
+    }
+  }
   return s
 }
 
@@ -41,4 +48,27 @@ export async function loadSongMaster(): Promise<MasterChart[] | null> {
   } catch {
     return null
   }
+}
+
+import type { ChartTag } from '../domain/types'
+const TAG_KEY = 'maimai-strength:tags'
+
+/** 리포의 tags.json 위에 덮어쓰는 로컬 편집분 */
+export function loadTagEdits(): Record<string, ChartTag[]> {
+  try {
+    return JSON.parse(localStorage.getItem(TAG_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+export function saveTagEdits(edits: Record<string, ChartTag[]>) {
+  localStorage.setItem(TAG_KEY, JSON.stringify(edits))
+}
+
+export function downloadJson(name: string, data: unknown) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
+  a.download = name
+  a.click()
 }

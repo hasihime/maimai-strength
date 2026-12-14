@@ -12,12 +12,14 @@ export interface RawRecord {
   dxScoreMax?: number
   fc?: string
   fs?: string
+  sync?: string
 }
 
 export const DIFFS = ['BASIC', 'ADVANCED', 'EXPERT', 'MASTER', 'Re:MASTER'] as const
 
 const FC = new Set(['fc', 'fcp', 'ap', 'app'])
-const FS = new Set(['fs', 'fsp', 'fsd', 'fsdp', 'sync'])
+const FS = new Set(['fs', 'fsp', 'fsd', 'fsdp', 'fdx', 'fdxp'])
+const SYNC = new Set(['sync'])
 
 function chartType(el: Element): 'STD' | 'DX' | undefined {
   for (let cur: Element | null = el; cur; cur = cur.parentElement) {
@@ -43,7 +45,8 @@ export function parseRecordPage(doc: Document, diff: RawRecord['diff']): RawReco
     const type = chartType(box)
     if (!type) continue
     const rec: RawRecord = {
-      title: nameEl.textContent?.trim() ?? '',
+      // 곡명이 공백뿐인 곡도 있으므로 trim 결과가 비면 원문 유지
+      title: nameEl.textContent?.trim() || nameEl.textContent || '',
       type,
       diff,
       level: box.querySelector('.music_lv_block')?.textContent?.trim() ?? '',
@@ -59,6 +62,7 @@ export function parseRecordPage(doc: Document, diff: RawRecord['diff']): RawReco
       if (!m) continue
       if (FC.has(m[1])) rec.fc = m[1]
       if (FS.has(m[1])) rec.fs = m[1]
+      if (SYNC.has(m[1])) rec.sync = m[1]
     }
     out.push(rec)
   }

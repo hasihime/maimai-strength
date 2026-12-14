@@ -6,7 +6,10 @@ export interface RawRecord extends Omit<PlayRecord, 'songId'> {
   level: string
 }
 
-const norm = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
+const norm = (s: string) => {
+  const n = s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
+  return n === '' ? s : n // 공백뿐인 곡명은 원문으로 비교
+}
 
 /**
  * 곡명 + STD/DX + 난이도로 곡 마스터와 맞춘다.

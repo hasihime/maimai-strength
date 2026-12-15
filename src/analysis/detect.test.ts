@@ -8,7 +8,7 @@ const charts: (Chart & { level: string })[] = Array.from({ length: 20 }, (_, i) 
 const file: ChartMetricsFile = {
   source: 'test',
   collectedAt: '2026-12-14',
-  charts: charts.map((c, i) => ({ title: c.title, type: 'DX', diff: 'MASTER', level: '13', metrics: { bpmChanges: i === 19 ? 10 : 0, jackCov: i / 100 } })),
+  charts: charts.map((c, i) => ({ title: c.title, type: 'DX', diff: 'MASTER', level: '13', metrics: { bpmChanges: i === 19 ? 10 : 0, jackLen: i } })),
 }
 
 describe('detectAll', () => {

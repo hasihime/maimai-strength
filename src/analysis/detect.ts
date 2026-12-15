@@ -38,20 +38,21 @@ export interface DetectRule {
 }
 
 export const DETECT_RULES: DetectRule[] = [
-  { tag: 'soflan', metric: 'bpmChanges', auc: 0.98 },
-  { tag: 'swing', metric: 'offGridRatio', auc: 0.92 },
-  { tag: 'axisTrill', metric: 'axisTrillLen', auc: 0.91 },
-  { tag: 'spin', metric: 'spinCov', auc: 0.85 },
-  { tag: 'slowSpin', metric: 'spinCov', auc: 0.84 },
-  { tag: 'jack', metric: 'jackCov', auc: 0.81 },
-  { tag: 'trill', metric: 'fastTrillCov', relative: true, auc: 0.81 },
-  { tag: 'volume', metric: 'peakNps', relative: true, auc: 0.81 },
-  { tag: 'touchStream', metric: 'touchRatio', auc: 0.81 },
-  { tag: 'sweep', metric: 'sweepCov', auc: 0.78 },
-  { tag: 'slowSweep', metric: 'sweepCov', auc: 0.76 },
-  { tag: 'independent', metric: 'busyTapRatio', auc: 0.75 },
-  { tag: 'microJack', metric: 'microJackCov', auc: 0.74 },
-  { tag: 'each', metric: 'eachFastShare', relative: true, auc: 0.73 },
+  // AUC는 mai-notes 태그가 붙은 Lv.13 이상 600채보 기준 (docs/tag-validation.md)
+  { tag: 'soflan', metric: 'bpmChanges', auc: 0.97 },
+  { tag: 'swing', metric: 'offGridRatio', relative: true, auc: 0.9 },
+  { tag: 'trill', metric: 'fastTrillCov', auc: 0.89 },
+  { tag: 'touchMix', metric: 'touchRatio', auc: 0.88 },
+  { tag: 'zigzag', metric: 'zigzagLen', auc: 0.86 },
+  { tag: 'jack', metric: 'jackLen', auc: 0.83 },
+  { tag: 'slowSpin', metric: 'spinCov', relative: true, auc: 0.83 },
+  { tag: 'spin', metric: 'spinCov', auc: 0.82 },
+  { tag: 'axisTrill', metric: 'axisTrillLen', auc: 0.82 },
+  { tag: 'slowSweep', metric: 'sweepCov', relative: true, auc: 0.8 },
+  { tag: 'slideHard', metric: 'slideRatio', auc: 0.79 },
+  { tag: 'sweep', metric: 'sweepCov', auc: 0.77 },
+  { tag: 'volume', metric: 'nps', relative: true, auc: 0.74 },
+  { tag: 'each', metric: 'eachRatio', auc: 0.74 },
 ]
 
 export type Verdict = 'ok' | 'weak' | 'suggest'

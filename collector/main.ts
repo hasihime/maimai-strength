@@ -8,7 +8,7 @@ import { analyze } from '../src/analysis/patterns'
 import { parseSimai } from '../src/analysis/simai'
 import { flattenMetrics, type ChartMetricsFile } from '../src/analysis/detect'
 
-const KEY = 'maimai-strength:collect'
+const KEY = 'maimai-strength:collect:v2' // 지표가 바뀌면 버전을 올려 처음부터 다시 수집한다
 const DELAY = 1500 // 사이트 부담을 줄이려고 채보 사이에 쉰다
 
 interface Manifest {

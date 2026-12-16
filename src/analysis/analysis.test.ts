@@ -86,3 +86,27 @@ describe('analyze extras', () => {
     expect(c.notes[1].t).toBeCloseTo(4)
   })
 })
+
+describe('analyzeExtra', () => {
+  it('finds scattered streams but not one-way sweeps', () => {
+    expect(analyze(parseSimai(wrap('{16}1,6,3,8,2,5,7,4,{4},'))).scatterCov).toBeGreaterThan(0.8)
+    expect(analyze(parseSimai(wrap('{16}1,2,3,4,5,6,7,8,{4},'))).scatterCov).toBe(0)
+  })
+  it('counts inputs during holds and overlapping slide paths', () => {
+    const m = analyze(parseSimai('(120){4}1h[1:1],{8}5,6,7,8,{4},,,3,E'))
+    expect(m.holdBusyRatio).toBeCloseTo(4 / 6)
+    const s = analyze(parseSimai('(120){4}1-5[2:1],{8}8-4[2:1],3,3,3,{4},,,E'))
+    expect(s.multiPathRatio).toBeGreaterThan(0.3)
+  })
+  it('flags odd slide timing', () => {
+    // 180BPM(대기 0.33초): [8:1] = 0.17초(보통), [32:1] = 0.04초(빠름), [1:1] = 1.33초(느림)
+    const m = analyze(parseSimai('(180){1}1-5[8:1],2-6[32:1],3-7[1:1],,E'))
+    expect(m.slideFastRatio).toBeCloseTo(1 / 3)
+    expect(m.slideSlowRatio).toBeCloseTo(1 / 3)
+    expect(m.slideOddPer100).toBeCloseTo((2 / 3) * 100)
+  })
+  it('measures interval shifts', () => {
+    expect(analyze(parseSimai(wrap('{16}1,2,3,4,5,6,7,8,{4},'))).intervalShiftRatio).toBe(0)
+    expect(analyze(parseSimai(wrap('{16}1,,2,3,,4,5,,6,7,{4},'))).intervalShiftRatio).toBeGreaterThan(0.5)
+  })
+})

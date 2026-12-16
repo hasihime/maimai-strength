@@ -4,8 +4,9 @@
  * 임계값은 mai-notes 태그로 검증하며 조정할 시작값이다.
  */
 import type { Note, ParsedChart } from './simai'
+import { analyzeExtra, type ExtraMetrics } from './extra'
 
-export interface PatternMetrics {
+export interface PatternMetrics extends ExtraMetrics {
   noteCount: number
   durationSec: number
   nps: number // 초당 노트
@@ -245,6 +246,7 @@ export function analyze(chart: ParsedChart): PatternMetrics {
   const nonSlideGroups = Math.max(1, groupsByTime(all.filter((n) => n.kind !== 'slide')).length)
 
   return {
+    ...analyzeExtra(chart),
     noteCount: all.length,
     durationSec: duration,
     nps: all.length / duration,

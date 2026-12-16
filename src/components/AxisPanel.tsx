@@ -31,10 +31,18 @@ export function AxisPanel({ title, color, scores, compare, scored, selected, onS
           <b>{AXIS_LABEL[selected]}</b> 기여 채보 {list.length}개
           {sel && <span className="muted"> · 유효 표본 {sel.support.toFixed(1)}{sel.lowData ? ' (데이터 부족)' : ''}</span>}
         </div>
-        <div className="contrib-cols">
-          <ContribList label="상수 대비 잘 친 채보" items={top} />
-          <ContribList label="상수 대비 약한 채보 · 연습 추천" items={bottom} />
-        </div>
+        {list.length === 0 ? (
+          <p className="muted small">
+            {scored.some((s) => s.tags.length > 0)
+              ? '이 축에 해당하는 태그가 붙은 채보가 없어요.'
+              : '이 레벨대에 태그가 붙은 채보가 없어서 분석할 수 없어요. npm run fetch:mainotes 로 mai-notes 태그 초안을 받거나, 태그 편집 탭에서 태그를 붙여 주세요.'}
+          </p>
+        ) : (
+          <div className="contrib-cols">
+            <ContribList label="상수 대비 잘 친 채보" items={top} />
+            <ContribList label="상수 대비 약한 채보 · 연습 추천" items={bottom} />
+          </div>
+        )}
       </div>
     </section>
   )

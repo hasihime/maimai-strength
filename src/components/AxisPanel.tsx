@@ -1,4 +1,5 @@
 import { AXIS_DESC, AXIS_LABEL, TAG_BY_ID, tagsForAxis, type Axis } from '../domain/axes'
+import { AXIS_MEASURES } from '../analysis/measure'
 import { AXIS_TOP_N, contributors, type AxisScore, type Scored } from '../domain/scoring'
 import { Radar } from './Radar'
 
@@ -34,17 +35,22 @@ export function AxisPanel({ title, color, scores, compare, scored, selected, onS
         <div className="axis-desc">
           <p>{AXIS_DESC[selected]}</p>
           <p className="muted small">포함 태그: {tagsForAxis(selected).map((t) => t.ko).join(' · ')}</p>
+          <p className="muted small">
+            {AXIS_MEASURES[selected]
+              ? '태그가 없어도, 채보 데이터를 잰 값이 상위 20% 안이면 이 축에 넣어요.'
+              : '이 축은 채보 측정이 아직 부정확해서 태그가 붙은 채보만 넣어요.'}
+          </p>
         </div>
         {list.length === 0 ? (
           <p className="muted small">
-            {scored.some((s) => s.tags.length > 0)
+            {scored.some((s) => Object.keys(s.weights).length > 0)
               ? '이 축에 해당하는 태그가 붙은 채보가 없어요.'
-              : '이 레벨대에 태그가 붙은 채보가 없어서 분석할 수 없어요. npm run fetch:mainotes 로 mai-notes 태그 초안을 받거나, 태그 편집 탭에서 태그를 붙여 주세요.'}
+              : '이 레벨대에 태그가 붙은 채보가 없어서 분석할 수 없어요. npm run fetch:mainotes 로 mai-notes 태그 초안을 받거나, 태그 편집 탭에서 채보 지표를 불러와 주세요.'}
           </p>
         ) : (
           <div className="contrib-cols">
-            <ContribList label={`점수에 들어간 상위 ${top.length}곡`} items={top} numbered />
-            <ContribList label="상수 대비 약한 채보 · 연습 추천" items={weak} />
+            <ContribList label={`점수에 들어간 상위 ${top.length}곡`} items={top} axis={selected} numbered />
+            <ContribList label="상수 대비 약한 채보 · 연습 추천" items={weak} axis={selected} />
           </div>
         )}
       </div>
@@ -52,7 +58,7 @@ export function AxisPanel({ title, color, scores, compare, scored, selected, onS
   )
 }
 
-function ContribList({ label, items, numbered }: { label: string; items: Scored[]; numbered?: boolean }) {
+function ContribList({ label, items, numbered, axis }: { label: string; items: Scored[]; numbered?: boolean; axis: Axis }) {
   return (
     <div>
       <div className="contrib-label">{label}</div>
@@ -60,7 +66,10 @@ function ContribList({ label, items, numbered }: { label: string; items: Scored[
         {items.map((s, i) => (
           <li key={`${s.chart.songId}${s.chart.type}${s.chart.diff}`}>
             <span className="t">{numbered ? `${i + 1}. ` : ''}{s.chart.title} <em>{s.chart.type} {s.chart.diff}</em></span>
-            <span className="tags">{s.tags.map((t) => TAG_BY_ID[t.tag]?.ko).join(' · ')}</span>
+            <span className="tags">
+              {s.tags.map((t) => TAG_BY_ID[t.tag]?.ko).join(' · ')}
+              {(s.measured[axis] ?? 0) > 0 && <span className="measured" title="태그가 아니라 채보 데이터를 재서 이 축에 넣은 채보예요">{s.tags.length ? ' · ' : ''}채보 측정</span>}
+            </span>
             <span className="n"><b className="rt">{s.rating}</b> · {s.chart.constant.toFixed(1)} · {s.record.achievement.toFixed(4)}% · <span className={s.residual >= 0 ? 'pos' : 'neg'}>{s.residual >= 0 ? '+' : ''}{s.residual.toFixed(2)}</span></span>
           </li>
         ))}

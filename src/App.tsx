@@ -4,6 +4,7 @@ import { ImportBar } from './components/ImportBar'
 import { TagEditor } from './components/TagEditor'
 import { makeDummy } from './data/dummy'
 import { detectAll, type ChartMetricsFile } from './analysis/detect'
+import { measureAll } from './analysis/measure'
 import { downloadJson, loadChartMetrics, saveChartMetrics, loadDraftTags, loadSnapshots, loadSongMaster, loadTagEdits, saveDraftTags, saveTagEdits, type RawSnapshot } from './data/store'
 import { importExternalTags, type ExternalTagFile } from './domain/externalTags'
 import tagFile from './data/tags.json'
@@ -97,6 +98,7 @@ export default function App() {
     () => (metricsFile && master ? detectAll(metricsFile, master, (id) => (data.tags[id] ?? []).map((t) => t.tag)) : null),
     [metricsFile, master, data.tags],
   )
+  const measured = useMemo(() => (metricsFile && master ? measureAll(metricsFile, master) : {}), [metricsFile, master])
   const [levelId, setLevelId] = useState('14all')
   const [compareOn, setCompareOn] = useState(true)
   const [selPattern, setSelPattern] = useState<PatternAxis>('jack')
@@ -104,18 +106,18 @@ export default function App() {
   const filter = LEVEL_FILTERS.find((f) => f.id === levelId)!
 
   const analyze = (snap: PlayerSnapshot) => {
-    const all = scoreCharts(joinData(data.charts, snap.records, data.tags))
+    const all = scoreCharts(joinData(data.charts, snap.records, data.tags), measured)
     const inLevel: Scored[] = all.filter((s) => filter.match(levelLabel(s.chart.constant)))
     return {
       inLevel,
       pattern: axisScores(inLevel, PATTERN_AXES),
       ability: axisScores(inLevel, ABILITY_AXES),
       ranks: rankCounts(inLevel.map((s) => s.record)),
-      analyzed: inLevel.filter((s) => s.tags.length > 0).length,
+      analyzed: inLevel.filter((s) => Object.keys(s.weights).length > 0).length,
     }
   }
-  const cur = useMemo(() => analyze(data.current), [data, levelId])
-  const prev = useMemo(() => (data.previous ? analyze(data.previous) : undefined), [data, levelId])
+  const cur = useMemo(() => analyze(data.current), [data, levelId, measured])
+  const prev = useMemo(() => (data.previous ? analyze(data.previous) : undefined), [data, levelId, measured])
   const snap = data.current
 
   return (

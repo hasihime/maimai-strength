@@ -95,15 +95,25 @@ export interface Scored extends Joined {
   expected: number
   residual: number
   rating: number // 곡별 레이팅
+  /** 채보 측정으로 얻은 축 가중치 (태그와 별개로 보관, 표시용) */
+  measured: Partial<Record<Axis, number>>
   weights: Partial<Record<Axis, number>>
 }
 
-export function scoreCharts(all: Joined[]): Scored[] {
+/** 태그 가중치와 측정 가중치 중 큰 쪽을 쓴다 */
+export function mergeWeights(a: Partial<Record<Axis, number>>, b: Partial<Record<Axis, number>>) {
+  const w = { ...a }
+  for (const [k, v] of Object.entries(b) as [Axis, number][]) w[k] = Math.max(w[k] ?? 0, v)
+  return w
+}
+
+export function scoreCharts(all: Joined[], measured: Record<string, { weights: Partial<Record<Axis, number>> }> = {}): Scored[] {
   const baseline = makeBaseline(all.map((j) => ({ c: j.chart.constant, u: achievementToUnit(j.record.achievement) })))
   return all.map((j) => {
     const unit = achievementToUnit(j.record.achievement)
     const expected = baseline(j.chart.constant)
-    return { ...j, unit, expected, residual: unit - expected, rating: chartRating(j.chart.constant, j.record.achievement), weights: axisWeights(j.tags) }
+    const mw = measured[chartId(j.chart)]?.weights ?? {}
+    return { ...j, unit, expected, residual: unit - expected, rating: chartRating(j.chart.constant, j.record.achievement), measured: mw, weights: mergeWeights(axisWeights(j.tags), mw) }
   })
 }
 

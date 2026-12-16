@@ -79,3 +79,4 @@ select { appearance: none; background: var(--card) url("data:image/svg+xml,%3Csv
 .palette-group > span:first-child { width: 110px; }
 .contrib .rt { color: var(--text); font-size: 13px; }
 .axis-desc { background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; line-height: 1.5; } .axis-desc p { margin: 0; } .axis-desc p + p { margin-top: 4px; }
+.contrib .measured { color: #fbbf24; }

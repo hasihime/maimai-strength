@@ -214,7 +214,7 @@ export default function App() {
         <AxisPanel title="요구 능력" color={VIOLET} axes={ABILITY_AXES} scores={cur.ability} compare={compareOn ? prev?.ability : undefined} scored={cur.inLevel} selected={selAbility} onSelect={(a) => setSelAbility(a as AbilityAxis)} />
       </div>
       )}
-      <p className="foot">50 = 같은 상수 대비 내 평균. 축 이름을 누르면 그 축에 기여한 채보를 볼 수 있어요. 점선은 비교할 기록입니다.</p>
+      <p className="foot">축 점수 = 그 패턴(능력)에 해당하는 채보 중 곡 레이팅 상위 10곡의 평균이에요. 곡 레이팅은 maimai와 같은 식(상수 × 달성률 × 랭크 계수, 15.0 SSS+가 337)이에요. 축 이름을 누르면 점수에 들어간 채보를 볼 수 있고, 점선은 비교할 기록입니다.</p>
     </main>
   )
 }

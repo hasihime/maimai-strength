@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { achievementToUnit, axisScores, axisWeights, joinData, levelLabel, makeBaseline, rankCounts, scoreCharts } from './scoring'
+import { achievementToUnit, axisScores, chartRating, axisWeights, joinData, levelLabel, makeBaseline, rankCounts, scoreCharts } from './scoring'
 import type { Chart, ChartTag, PlayRecord } from './types'
 import { chartId } from './types'
 
@@ -58,16 +58,28 @@ describe('axisScores', () => {
   const scored = scoreCharts(joinData(charts, records, tags))
   const res = Object.fromEntries(axisScores(scored, ['trill', 'slide', 'jack']).map((a) => [a.axis, a]))
 
-  it('puts the strong axis above 50 and the weak one below', () => {
-    expect(res.trill.score).toBeGreaterThan(55)
-    expect(res.slide.score).toBeLessThan(45)
+  it('scores each axis as the mean chart rating of its top charts', () => {
+    // 트릴: 100.2% → 계수 21.6, 상위 10곡은 상수 14.0~14.4 각 2곡
+    expect(res.trill.support).toBe(10)
+    expect(res.trill.score).toBeGreaterThan(300)
+    expect(res.slide.score).toBeLessThan(res.trill.score - 15)
   })
-  it('keeps untagged axes at 50 and flags low data', () => {
-    expect(res.jack.score).toBe(50)
+  it('gives 0 and flags low data when no chart has the axis', () => {
+    expect(res.jack.score).toBe(0)
     expect(res.jack.lowData).toBe(true)
   })
 })
 
+describe('chartRating', () => {
+  it('matches known maimai DX values', () => {
+    expect(chartRating(15, 100.5)).toBe(337)
+    expect(chartRating(14, 100.5)).toBe(315)
+    expect(chartRating(14, 101)).toBe(315)
+    expect(chartRating(14, 100)).toBe(302)
+    expect(chartRating(13.5, 99.5)).toBe(283)
+    expect(chartRating(14, 97)).toBe(271)
+  })
+})
 describe('rankCounts', () => {
   it('counts cumulatively', () => {
     const r = [99.2, 100.6, 96].map((a) => ({ songId: 'x', type: 'DX' as const, diff: 'MASTER' as const, achievement: a }))

@@ -1,5 +1,5 @@
 import { AXIS_LABEL, TAG_BY_ID, type Axis } from '../domain/axes'
-import { contributors, type AxisScore, type Scored } from '../domain/scoring'
+import { AXIS_TOP_N, contributors, type AxisScore, type Scored } from '../domain/scoring'
 import { Radar } from './Radar'
 
 interface Props {
@@ -16,20 +16,20 @@ interface Props {
 export function AxisPanel({ title, color, scores, compare, scored, selected, onSelect }: Props) {
   const best = [...scores].sort((a, b) => b.score - a.score)[0]
   const list = contributors(scored, selected)
-  const top = list.slice(0, 5)
-  const bottom = list.slice(-5).reverse()
+  const top = list.slice(0, AXIS_TOP_N) // 점수에 들어간 채보
+  const weak = [...list].sort((a, b) => a.residual - b.residual).slice(0, 5)
   const sel = scores.find((s) => s.axis === selected)
   return (
     <section className="panel" style={{ ['--accent' as string]: color }}>
       <header className="panel-head">
         <h2><span className="bar" />{title}</h2>
-        <span className="chip">{AXIS_LABEL[best.axis]} <b>{Math.round(best.score)}</b></span>
+        <span className="chip">{AXIS_LABEL[best.axis]} <b>{best.score.toFixed(1)}</b></span>
       </header>
       <Radar scores={scores} compare={compare} color={color} selected={selected} onSelect={onSelect} />
       <div className="contrib">
         <div className="contrib-head">
-          <b>{AXIS_LABEL[selected]}</b> 기여 채보 {list.length}개
-          {sel && <span className="muted"> · 유효 표본 {sel.support.toFixed(1)}{sel.lowData ? ' (데이터 부족)' : ''}</span>}
+          <b>{AXIS_LABEL[selected]}</b> {sel && sel.support > 0 ? <b>{sel.score.toFixed(1)}</b> : null}
+          <span className="muted"> · 해당 채보 {list.length}개 중 곡 레이팅 상위 {top.length}곡 평균{sel?.lowData ? ' (채보가 적어 참고용)' : ''}</span>
         </div>
         {list.length === 0 ? (
           <p className="muted small">
@@ -39,8 +39,8 @@ export function AxisPanel({ title, color, scores, compare, scored, selected, onS
           </p>
         ) : (
           <div className="contrib-cols">
-            <ContribList label="상수 대비 잘 친 채보" items={top} />
-            <ContribList label="상수 대비 약한 채보 · 연습 추천" items={bottom} />
+            <ContribList label={`점수에 들어간 상위 ${top.length}곡`} items={top} numbered />
+            <ContribList label="상수 대비 약한 채보 · 연습 추천" items={weak} />
           </div>
         )}
       </div>
@@ -48,16 +48,16 @@ export function AxisPanel({ title, color, scores, compare, scored, selected, onS
   )
 }
 
-function ContribList({ label, items }: { label: string; items: Scored[] }) {
+function ContribList({ label, items, numbered }: { label: string; items: Scored[]; numbered?: boolean }) {
   return (
     <div>
       <div className="contrib-label">{label}</div>
       <ul>
-        {items.map((s) => (
+        {items.map((s, i) => (
           <li key={`${s.chart.songId}${s.chart.type}${s.chart.diff}`}>
-            <span className="t">{s.chart.title} <em>{s.chart.type} {s.chart.diff}</em></span>
+            <span className="t">{numbered ? `${i + 1}. ` : ''}{s.chart.title} <em>{s.chart.type} {s.chart.diff}</em></span>
             <span className="tags">{s.tags.map((t) => TAG_BY_ID[t.tag]?.ko).join(' · ')}</span>
-            <span className="n">{s.chart.constant.toFixed(1)} · {s.record.achievement.toFixed(4)}% · <span className={s.residual >= 0 ? 'pos' : 'neg'}>{s.residual >= 0 ? '+' : ''}{s.residual.toFixed(2)}</span></span>
+            <span className="n"><b className="rt">{s.rating}</b> · {s.chart.constant.toFixed(1)} · {s.record.achievement.toFixed(4)}% · <span className={s.residual >= 0 ? 'pos' : 'neg'}>{s.residual >= 0 ? '+' : ''}{s.residual.toFixed(2)}</span></span>
           </li>
         ))}
       </ul>

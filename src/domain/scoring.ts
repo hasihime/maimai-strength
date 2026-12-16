@@ -24,6 +24,20 @@ export function achievementToUnit(a: number): number {
   return 5
 }
 
+/** maimai DX 곡별 레이팅 계수 (달성률 하한 → 계수) */
+const RATING_FACTORS: [number, number][] = [
+  [100.5, 22.4], [100.4999, 22.2], [100, 21.6], [99.9999, 21.4], [99.5, 21.1], [99, 20.8], [98.9999, 20.6],
+  [98, 20.3], [97, 20.0], [96.9999, 17.6], [94, 16.8], [90, 15.2], [80, 13.6], [79.9999, 12.8], [75, 12.0],
+  [70, 11.2], [60, 9.6], [50, 8.0], [40, 6.4], [30, 4.8], [20, 3.2], [10, 1.6], [0, 0],
+]
+
+/** 곡별 레이팅 = floor(상수 × min(달성률, 100.5)/100 × 계수). 15.0 SSS+ 가 337. */
+export function chartRating(constant: number, achievement: number): number {
+  const a = Math.min(achievement, 100.5)
+  const factor = RATING_FACTORS.find(([min]) => a >= min - 1e-9)?.[1] ?? 0
+  return Math.floor(constant * (a / 100) * factor + 1e-9)
+}
+
 export interface Joined {
   chart: Chart
   record: PlayRecord
@@ -80,6 +94,7 @@ export interface Scored extends Joined {
   unit: number
   expected: number
   residual: number
+  rating: number // 곡별 레이팅
   weights: Partial<Record<Axis, number>>
 }
 
@@ -88,56 +103,45 @@ export function scoreCharts(all: Joined[]): Scored[] {
   return all.map((j) => {
     const unit = achievementToUnit(j.record.achievement)
     const expected = baseline(j.chart.constant)
-    return { ...j, unit, expected, residual: unit - expected, weights: axisWeights(j.tags) }
+    return { ...j, unit, expected, residual: unit - expected, rating: chartRating(j.chart.constant, j.record.achievement), weights: axisWeights(j.tags) }
   })
 }
 
 export interface AxisScore {
   axis: Axis
-  score: number // 0~100, 50 = 내 평균
-  support: number // 유효 표본 수 Σw
+  score: number // 축 스킬 = 해당 축 채보 중 곡 레이팅 상위 N곡의 평균 (곡 레이팅과 같은 단위)
+  support: number // 점수에 들어간 채보 수 (최대 N)
   lowData: boolean
 }
 
 export interface AxisOptions {
-  lambda?: number
-  minSupport?: number
+  topN?: number
+  minCount?: number
+  minWeight?: number
+}
+
+export const AXIS_TOP_N = 10
+
+/** 이 축의 채보로 치는 기준: 축 가중치가 이 값 이상 (강도 1짜리 부속 태그는 제외) */
+const MIN_WEIGHT = 0.3
+
+/** 축에 해당하는 채보를 곡 레이팅 높은 순으로 */
+export function contributors(scored: Scored[], axis: Axis, minWeight = MIN_WEIGHT): Scored[] {
+  return scored.filter((s) => (s.weights[axis] ?? 0) >= minWeight).sort((a, b) => b.rating - a.rating || b.record.achievement - a.record.achievement)
 }
 
 /**
- * S_k = Σ w·d·(r − r̄) / (Σ w·d + λ), 표시값 = 50 + 10·S_k/σ.
- * r̄은 필터 안 채보의 평균 잔차라서, 50은 항상 '이 레벨 대역에서의 내 평균'이다.
- * d = 1 + 0.5·(c − 필터 내 최저 상수): 높은 상수일수록 신호가 강하다.
+ * 축 스킬 = 그 축에 해당하는 채보 중 곡 레이팅 상위 N곡(기본 10)의 평균.
+ * maimai 레이팅이 곡별 레이팅 상위곡 합인 것과 같은 방식이라, 숫자는 곡 레이팅과 같은 단위다.
  */
 export function axisScores(scored: Scored[], axes: readonly Axis[], opts: AxisOptions = {}): AxisScore[] {
-  const lambda = opts.lambda ?? 3
-  const minSupport = opts.minSupport ?? 5
-  const tagged = scored.filter((s) => s.tags.length > 0)
-  if (tagged.length === 0) return axes.map((axis) => ({ axis, score: 50, support: 0, lowData: true }))
-  const minC = Math.min(...tagged.map((s) => s.chart.constant))
-  const mean = tagged.reduce((a, s) => a + s.residual, 0) / tagged.length
-  const sigma = Math.sqrt(tagged.reduce((a, s) => a + (s.residual - mean) ** 2, 0) / tagged.length) || 1
+  const topN = opts.topN ?? AXIS_TOP_N
+  const minCount = opts.minCount ?? 5
   return axes.map((axis) => {
-    let num = 0
-    let den = 0
-    let support = 0
-    for (const s of tagged) {
-      const w = s.weights[axis] ?? 0
-      if (w === 0) continue
-      const d = 1 + 0.5 * (s.chart.constant - minC)
-      num += w * d * (s.residual - mean)
-      den += w * d
-      support += w
-    }
-    const S = num / (den + lambda)
-    const score = Math.max(0, Math.min(100, 50 + (10 * S) / sigma))
-    return { axis, score, support, lowData: support < minSupport }
+    const top = contributors(scored, axis, opts.minWeight).slice(0, topN)
+    const score = top.length ? top.reduce((a, s) => a + s.rating, 0) / top.length : 0
+    return { axis, score, support: top.length, lowData: top.length < minCount }
   })
-}
-
-/** 축에 기여한 채보를 잔차 순으로 (강점 → 약점) */
-export function contributors(scored: Scored[], axis: Axis): Scored[] {
-  return scored.filter((s) => (s.weights[axis] ?? 0) > 0).sort((a, b) => b.residual - a.residual)
 }
 
 export const RANK_THRESHOLDS = { S: 97, SS: 99, SSS: 100, 'SSS+': 100.5 } as const

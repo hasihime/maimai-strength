@@ -1,5 +1,5 @@
 import { AXIS_DESC, AXIS_LABEL, TAG_BY_ID, tagsForAxis, type Axis } from '../domain/axes'
-import { AXIS_MEASURES } from '../analysis/measure'
+import { AXIS_MEASURES, LOW_AUC } from '../analysis/measure'
 import { AXIS_TOP_N, contributors, type AxisScore, type Scored } from '../domain/scoring'
 import { Radar } from './Radar'
 
@@ -36,9 +36,9 @@ export function AxisPanel({ title, color, scores, compare, scored, selected, onS
           <p>{AXIS_DESC[selected]}</p>
           <p className="muted small">포함 태그: {tagsForAxis(selected).map((t) => t.ko).join(' · ')}</p>
           <p className="muted small">
-            {AXIS_MEASURES[selected]
-              ? '태그가 없어도, 채보 데이터를 잰 값이 상위 20% 안이면 이 축에 넣어요.'
-              : '이 축은 채보 측정이 아직 부정확해서 태그가 붙은 채보만 넣어요.'}
+            {!AXIS_MEASURES[selected]
+              ? '이 축은 태그가 붙은 채보만 넣어요.'
+              : `태그가 없어도, 채보 데이터를 잰 값이 상위 ${Math.round((1 - AXIS_MEASURES[selected]!.from) * 100)}% 안이면 이 축에 넣어요.${AXIS_MEASURES[selected]!.auc < LOW_AUC ? ' 이 축의 측정은 태그와 덜 맞아서(신뢰도 낮음) 참고용으로 봐 주세요.' : ''}`}
           </p>
         </div>
         {list.length === 0 ? (

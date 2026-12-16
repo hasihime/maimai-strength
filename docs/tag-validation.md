@@ -59,3 +59,20 @@ mai-notes 태그가 붙은 68채보(태그별 2~3개 + 대조군 8개, MASTER/Re
 | 슬라 완급 | (지표 없음) | – | 태그만 |
 
 mai-notes 태그는 빠짐없이 붙은 게 아니라서 정밀도는 실제보다 낮게 나온다.
+
+## v2 지표로 나머지 축 측정 (2026-12-16, 1,276채보 재수집)
+
+축마다 관련 태그가 하나라도 붙은 채보를 정답으로 놓고, 지표(여러 개면 백분위 최댓값)의 AUC를 쟀다.
+
+| 축 | 지표 | AUC | 기준 |
+|---|---|---|---|
+| 박자 변화 | offGrid+BPM 변화, intervalShiftRatio | 0.76 | 상위 10% |
+| 슬라 완급 | slideFastRatio, slideOffBeatWaitRatio, slideOddPer100 | 0.75 | 상위 10% |
+| 난타 | scatterWideCov | 0.70 | 상위 20% |
+| 경로 인식 | slideBusyRatio, multiPathTime | 0.69 | 상위 10% (신뢰도 낮음) |
+| 복합 처리 | holdBusyRatio, touchOuterMixRatio, holdRatio | 0.67 | 상위 10% (신뢰도 낮음) |
+| 양손 협응 | coordPer100 | 0.63 | 상위 10% (신뢰도 낮음) |
+
+개별 태그로는 더 잘 맞는 것들이 있다: ホールド難 holdRatio 0.95, 拘束タッチホールド holdBusyRatio 0.92, ハネリズム intervalShiftRatio 0.89,
+タッチ複合 touchRatio 0.88, 停止 slideOffBeatWaitRatio 0.87, 早消し slideFastRatio 0.85, 交差 slideBusyRatio 0.84, イーチ難 eachPer100 0.74, 乱打 scatterWideCov 0.70.
+混フレ(0.67)·全体難·局所難은 여전히 못 잡는다.

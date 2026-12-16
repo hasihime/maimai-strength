@@ -1,4 +1,4 @@
-import { AXIS_LABEL, TAG_BY_ID, type Axis } from '../domain/axes'
+import { AXIS_DESC, AXIS_LABEL, TAG_BY_ID, tagsForAxis, type Axis } from '../domain/axes'
 import { AXIS_TOP_N, contributors, type AxisScore, type Scored } from '../domain/scoring'
 import { Radar } from './Radar'
 
@@ -30,6 +30,10 @@ export function AxisPanel({ title, color, scores, compare, scored, selected, onS
         <div className="contrib-head">
           <b>{AXIS_LABEL[selected]}</b> {sel && sel.support > 0 ? <b>{sel.score.toFixed(1)}</b> : null}
           <span className="muted"> · 해당 채보 {list.length}개 중 곡 레이팅 상위 {top.length}곡 평균{sel?.lowData ? ' (채보가 적어 참고용)' : ''}</span>
+        </div>
+        <div className="axis-desc">
+          <p>{AXIS_DESC[selected]}</p>
+          <p className="muted small">포함 태그: {tagsForAxis(selected).map((t) => t.ko).join(' · ')}</p>
         </div>
         {list.length === 0 ? (
           <p className="muted small">

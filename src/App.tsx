@@ -12,7 +12,7 @@ import { matchRecords } from './domain/match'
 import type { MasterChart } from './domain/songMaster'
 import type { Chart, ChartTag } from './domain/types'
 import { ABILITY_AXES, PATTERN_AXES, type AbilityAxis, type PatternAxis } from './domain/axes'
-import { axisScores, joinData, levelLabel, rankCounts, scoreCharts, type Scored } from './domain/scoring'
+import { AXIS_TOP_N, axisScores, axisScoresResidual, joinData, levelLabel, rankCounts, scoreCharts, type ScoreMode, type Scored } from './domain/scoring'
 import type { PlayerSnapshot } from './domain/types'
 
 const LEVEL_FILTERS: { id: string; label: string; match: (lv: string) => boolean }[] = [
@@ -101,6 +101,11 @@ export default function App() {
   const measured = useMemo(() => (metricsFile && master ? measureAll(metricsFile, master) : {}), [metricsFile, master])
   const [levelId, setLevelId] = useState('14all')
   const [compareOn, setCompareOn] = useState(true)
+  const [mode, setModeState] = useState<ScoreMode>(() => (localStorage.getItem('maimai-strength:scoreMode') === 'residual' ? 'residual' : 'best'))
+  const setMode = (m: ScoreMode) => {
+    setModeState(m)
+    localStorage.setItem('maimai-strength:scoreMode', m)
+  }
   const [selPattern, setSelPattern] = useState<PatternAxis>('jack')
   const [selAbility, setSelAbility] = useState<AbilityAxis>('rhythm')
   const filter = LEVEL_FILTERS.find((f) => f.id === levelId)!
@@ -110,8 +115,8 @@ export default function App() {
     const inLevel: Scored[] = all.filter((s) => filter.match(levelLabel(s.chart.constant)))
     return {
       inLevel,
-      pattern: axisScores(inLevel, PATTERN_AXES),
-      ability: axisScores(inLevel, ABILITY_AXES),
+      best: { pattern: axisScores(inLevel, PATTERN_AXES), ability: axisScores(inLevel, ABILITY_AXES) },
+      residual: { pattern: axisScoresResidual(inLevel, PATTERN_AXES), ability: axisScoresResidual(inLevel, ABILITY_AXES) },
       ranks: rankCounts(inLevel.map((s) => s.record)),
       analyzed: inLevel.filter((s) => Object.keys(s.weights).length > 0).length,
     }
@@ -119,6 +124,7 @@ export default function App() {
   const cur = useMemo(() => analyze(data.current), [data, levelId, measured])
   const prev = useMemo(() => (data.previous ? analyze(data.previous) : undefined), [data, levelId, measured])
   const snap = data.current
+  const other: ScoreMode = mode === 'best' ? 'residual' : 'best'
 
   return (
     <main className="page">
@@ -133,6 +139,13 @@ export default function App() {
             <span>레벨</span>
             <select value={levelId} onChange={(e) => setLevelId(e.target.value)}>
               {LEVEL_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>점수 방식</span>
+            <select value={mode} onChange={(e) => setMode(e.target.value as ScoreMode)}>
+              <option value="best">베스트 {AXIS_TOP_N}곡 (레이팅 단위)</option>
+              <option value="residual">잔차 평균 (50 = 내 평균)</option>
             </select>
           </label>
           <label>
@@ -212,11 +225,16 @@ export default function App() {
         />
       ) : (
       <div className="panels">
-        <AxisPanel title="채보 패턴" color={TEAL} axes={PATTERN_AXES} scores={cur.pattern} compare={compareOn ? prev?.pattern : undefined} scored={cur.inLevel} selected={selPattern} onSelect={(a) => setSelPattern(a as PatternAxis)} />
-        <AxisPanel title="요구 능력" color={VIOLET} axes={ABILITY_AXES} scores={cur.ability} compare={compareOn ? prev?.ability : undefined} scored={cur.inLevel} selected={selAbility} onSelect={(a) => setSelAbility(a as AbilityAxis)} />
+        <AxisPanel title="채보 패턴" color={TEAL} axes={PATTERN_AXES} scores={cur[mode].pattern} alt={cur[other].pattern} mode={mode} compare={compareOn ? prev?.[mode].pattern : undefined} scored={cur.inLevel} selected={selPattern} onSelect={(a) => setSelPattern(a as PatternAxis)} />
+        <AxisPanel title="요구 능력" color={VIOLET} axes={ABILITY_AXES} scores={cur[mode].ability} alt={cur[other].ability} mode={mode} compare={compareOn ? prev?.[mode].ability : undefined} scored={cur.inLevel} selected={selAbility} onSelect={(a) => setSelAbility(a as AbilityAxis)} />
       </div>
       )}
-      <p className="foot">축 점수 = 그 패턴(능력)에 해당하는 채보 중 곡 레이팅 상위 10곡의 평균이에요. 곡 레이팅은 maimai와 같은 식(상수 × 달성률 × 랭크 계수, 15.0 SSS+가 337)이에요. 축 이름을 누르면 점수에 들어간 채보를 볼 수 있고, 점선은 비교할 기록입니다.</p>
+      <p className="foot">
+        {mode === 'best'
+          ? `축 점수 = 그 패턴(능력)에 해당하는 채보 중 곡 레이팅 상위 ${AXIS_TOP_N}곡의 평균이에요. 곡 레이팅은 maimai와 같은 식(상수 × 달성률 × 랭크 계수, 15.0 SSS+가 337)이에요.`
+          : '축 점수 = 그 패턴(능력)에 해당하는 채보 전부에서, 같은 상수대의 내 평균보다 얼마나 잘 쳤는지를 평균낸 값이에요. 50이 이 레벨대의 내 평균이고, 10점이 내 기록 편차 1개만큼의 차이예요.'}
+        {' '}축 이름을 누르면 해당 채보를 볼 수 있고, 점선은 비교할 기록입니다.
+      </p>
     </main>
   )
 }

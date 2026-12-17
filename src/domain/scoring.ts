@@ -154,6 +154,44 @@ export function axisScores(scored: Scored[], axes: readonly Axis[], opts: AxisOp
   })
 }
 
+export type ScoreMode = 'best' | 'residual'
+
+export interface ResidualOptions {
+  lambda?: number
+  minSupport?: number
+}
+
+/**
+ * 잔차 평균 방식: 상수 대비 얼마나 잘 쳤는지(잔차)를 축 가중치로 평균낸 상대 점수.
+ * S_k = Σ w·d·(r − r̄) / (Σ w·d + λ), 표시값 = 50 + 10·S_k/σ (0~100).
+ * r̄은 필터 안 분석 대상 채보의 평균 잔차라서 50은 '이 레벨 대역에서의 내 평균'이다.
+ * d = 1 + 0.5·(c − 필터 내 최저 상수): 높은 상수일수록 신호가 강하다.
+ */
+export function axisScoresResidual(scored: Scored[], axes: readonly Axis[], opts: ResidualOptions = {}): AxisScore[] {
+  const lambda = opts.lambda ?? 3
+  const minSupport = opts.minSupport ?? 5
+  const pool = scored.filter((s) => Object.keys(s.weights).length > 0)
+  if (pool.length === 0) return axes.map((axis) => ({ axis, score: 50, support: 0, lowData: true }))
+  const minC = Math.min(...pool.map((s) => s.chart.constant))
+  const mean = pool.reduce((a, s) => a + s.residual, 0) / pool.length
+  const sigma = Math.sqrt(pool.reduce((a, s) => a + (s.residual - mean) ** 2, 0) / pool.length) || 1
+  return axes.map((axis) => {
+    let num = 0
+    let den = 0
+    let support = 0
+    for (const s of pool) {
+      const w = s.weights[axis] ?? 0
+      if (w === 0) continue
+      const d = 1 + 0.5 * (s.chart.constant - minC)
+      num += w * d * (s.residual - mean)
+      den += w * d
+      support += w
+    }
+    const score = Math.max(0, Math.min(100, 50 + (10 * (num / (den + lambda))) / sigma))
+    return { axis, score, support, lowData: support < minSupport }
+  })
+}
+
 export const RANK_THRESHOLDS = { S: 97, SS: 99, SSS: 100, 'SSS+': 100.5 } as const
 
 export function rankCounts(records: PlayRecord[]) {

@@ -1,6 +1,6 @@
 import { AXIS_DESC, AXIS_LABEL, TAG_BY_ID, tagsForAxis, type Axis } from '../domain/axes'
 import { AXIS_MEASURES, LOW_AUC } from '../analysis/measure'
-import { AXIS_TOP_N, contributors, type AxisScore, type Scored } from '../domain/scoring'
+import { AXIS_TOP_N, contributors, type AxisScore, type ScoreMode, type Scored } from '../domain/scoring'
 import { Radar } from './Radar'
 
 interface Props {
@@ -9,28 +9,40 @@ interface Props {
   axes: readonly Axis[]
   scores: AxisScore[]
   compare?: AxisScore[]
+  /** 다른 방식으로 계산한 점수 (선택한 축 옆에 같이 보여 준다) */
+  alt: AxisScore[]
+  mode: ScoreMode
   scored: Scored[]
   selected: Axis
   onSelect: (a: Axis) => void
 }
 
-export function AxisPanel({ title, color, scores, compare, scored, selected, onSelect }: Props) {
+export function AxisPanel({ title, color, scores, compare, alt, mode, scored, selected, onSelect }: Props) {
   const best = [...scores].sort((a, b) => b.score - a.score)[0]
   const list = contributors(scored, selected)
   const top = list.slice(0, AXIS_TOP_N) // 점수에 들어간 채보
   const weak = [...list].sort((a, b) => a.residual - b.residual).slice(0, 5)
+  const strong = [...list].sort((a, b) => b.residual - a.residual).slice(0, 5)
   const sel = scores.find((s) => s.axis === selected)
+  const other = alt.find((s) => s.axis === selected)
+  const residual = mode === 'residual'
   return (
     <section className="panel" style={{ ['--accent' as string]: color }}>
       <header className="panel-head">
         <h2><span className="bar" />{title}</h2>
         <span className="chip">{AXIS_LABEL[best.axis]} <b>{best.score.toFixed(1)}</b></span>
       </header>
-      <Radar scores={scores} compare={compare} color={color} selected={selected} onSelect={onSelect} />
+      <Radar scores={scores} compare={compare} color={color} mode={mode} selected={selected} onSelect={onSelect} />
       <div className="contrib">
         <div className="contrib-head">
           <b>{AXIS_LABEL[selected]}</b> {sel && sel.support > 0 ? <b>{sel.score.toFixed(1)}</b> : null}
-          <span className="muted"> · 해당 채보 {list.length}개 중 곡 레이팅 상위 {top.length}곡 평균{sel?.lowData ? ' (채보가 적어 참고용)' : ''}</span>
+          <span className="muted">
+            {residual
+              ? ` · 해당 채보 ${list.length}개의 상수 대비 성과 평균 (50 = 이 레벨대 내 평균)`
+              : ` · 해당 채보 ${list.length}개 중 곡 레이팅 상위 ${top.length}곡 평균`}
+            {sel?.lowData ? ' (채보가 적어 참고용)' : ''}
+            {other && other.support > 0 ? ` · ${residual ? `베스트 ${AXIS_TOP_N}곡 방식` : '잔차 평균 방식'}으로는 ${other.score.toFixed(1)}` : ''}
+          </span>
         </div>
         <div className="axis-desc">
           <p>{AXIS_DESC[selected]}</p>
@@ -49,7 +61,9 @@ export function AxisPanel({ title, color, scores, compare, scored, selected, onS
           </p>
         ) : (
           <div className="contrib-cols">
-            <ContribList label={`점수에 들어간 상위 ${top.length}곡`} items={top} axis={selected} numbered />
+            {residual
+              ? <ContribList label="상수 대비 잘 친 채보" items={strong} axis={selected} />
+              : <ContribList label={`점수에 들어간 상위 ${top.length}곡`} items={top} axis={selected} numbered />}
             <ContribList label="상수 대비 약한 채보 · 연습 추천" items={weak} axis={selected} />
           </div>
         )}

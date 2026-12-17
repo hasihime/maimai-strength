@@ -1,10 +1,12 @@
 import { AXIS_LABEL, type Axis } from '../domain/axes'
-import type { AxisScore } from '../domain/scoring'
+import type { AxisScore, ScoreMode } from '../domain/scoring'
 
 interface Props {
   scores: AxisScore[]
   compare?: AxisScore[]
   color: string
+  /** best: 곡 레이팅 단위(축 평균을 가운데로), residual: 0~100 그대로 */
+  mode?: ScoreMode
   selected?: Axis
   onSelect?: (a: Axis) => void
 }
@@ -26,11 +28,11 @@ const path = (vals: number[]) =>
 /** 축 스킬(곡 레이팅 단위)을 그림용 0~100으로: 축들의 평균이 50, 레이팅 1점 차이가 4칸 */
 const SCALE = 4
 
-export function Radar({ scores, compare, color, selected, onSelect }: Props) {
+export function Radar({ scores, compare, color, mode = 'best', selected, onSelect }: Props) {
   const n = scores.length
   const valid = scores.filter((s) => s.support > 0)
   const base = valid.length ? valid.reduce((a, s) => a + s.score, 0) / valid.length : 0
-  const plot = (s: AxisScore) => (s.support > 0 ? Math.max(8, Math.min(100, 50 + (s.score - base) * SCALE)) : 8)
+  const plot = (s: AxisScore) => (s.support > 0 ? Math.max(8, Math.min(100, mode === 'residual' ? s.score : 50 + (s.score - base) * SCALE)) : 8)
   return (
     <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="radar" role="img" aria-label="육각형 레이더 차트">
       {Array.from({ length: RINGS }, (_, k) => (

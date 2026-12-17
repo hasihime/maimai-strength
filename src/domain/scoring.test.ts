@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { achievementToUnit, axisScores, chartRating, axisWeights, joinData, levelLabel, makeBaseline, rankCounts, scoreCharts } from './scoring'
+import { achievementToUnit, axisScores, axisScoresResidual, chartRating, axisWeights, joinData, levelLabel, makeBaseline, rankCounts, scoreCharts } from './scoring'
 import type { Chart, ChartTag, PlayRecord } from './types'
 import { chartId } from './types'
 
@@ -66,6 +66,31 @@ describe('axisScores', () => {
   })
   it('gives 0 and flags low data when no chart has the axis', () => {
     expect(res.jack.score).toBe(0)
+    expect(res.jack.lowData).toBe(true)
+  })
+})
+
+describe('axisScoresResidual', () => {
+  const charts: Chart[] = []
+  const records: PlayRecord[] = []
+  const tags: Record<string, ChartTag[]> = {}
+  for (let i = 0; i < 20; i++) {
+    const isTrill = i % 2 === 0
+    const c: Chart = { songId: `r${i}`, type: 'DX', diff: 'MASTER', title: `r${i}`, constant: 14 + (i % 5) * 0.1 }
+    charts.push(c)
+    records.push({ ...c, achievement: isTrill ? 100.2 : 98.5 })
+    tags[chartId(c)] = [{ tag: isTrill ? 'trill' : 'slideChain', strength: 3 }]
+  }
+  const scored = scoreCharts(joinData(charts, records, tags))
+  const res = Object.fromEntries(axisScoresResidual(scored, ['trill', 'slide', 'jack']).map((a) => [a.axis, a]))
+
+  it('puts strong axes above 50 and weak axes below, symmetric around own average', () => {
+    expect(res.trill.score).toBeGreaterThan(55)
+    expect(res.slide.score).toBeLessThan(45)
+    expect(res.trill.score + res.slide.score).toBeCloseTo(100, 0)
+  })
+  it('keeps 50 and flags low data for an axis with no charts', () => {
+    expect(res.jack.score).toBe(50)
     expect(res.jack.lowData).toBe(true)
   })
 })
